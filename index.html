@@ -260,7 +260,7 @@ ul.rl{margin:0;padding-left:18px;font-size:13px}ul.rl li{margin-bottom:6px}
 var KEY="kodepacker-proto-v24";
 var STATUS={baik:{t:"Baik",c:"b-ok",tl:"Pertahankan. Beri apresiasi."},perhatian:{t:"Perhatian",c:"b-warn",tl:"Ingatkan, pantau pekan berikutnya."},peringatan:{t:"Peringatan",c:"b-ora",tl:"Pembinaan dan surat peringatan."},evaluasi:{t:"Evaluasi",c:"b-bad",tl:"Evaluasi kerja dan penempatan."},data_kurang:{t:"Data kurang",c:"b-mut",tl:"Belum dinilai, paket terlalu sedikit."}};
 var JENIS={salah:"Salah barang",kurang:"Kurang isi",rusak:"Rusak"};
-var S,UI={tab:"atur",kode:"",picker:"",cur:null,flash:null,periode:null,filterKode:"",range:"hari",pTab:"ringkas",unsel:{},toko:"",cTab:"daftar",cFilter:"semua",cStat:"semua",pl:null,cPk:"",cSel:{},gOpen:{},lembar:false,admin:"Ridho",lastAtur:null,lastPrint:null,scanMsg:null},CH=null;
+var S,UI={tab:"bflow",kode:"",picker:"",cur:null,flash:null,periode:null,filterKode:"",range:"hari",pTab:"ringkas",unsel:{},toko:"",cTab:"daftar",cFilter:"semua",cStat:"semua",pl:null,cPk:"",cSel:{},gOpen:{},lembar:false,admin:"Ridho",lastAtur:null,lastPrint:null,scanMsg:null},CH=null;
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function $(id){return document.getElementById(id)}
@@ -472,7 +472,7 @@ function btile(v,l,tone,ic){return'<div class="tile t-'+(tone||"info")+'"><span 
 function bN(n){return String(Math.round(n*10)/10).replace(".",",")}
 function bFlowBar(){
   var F=[["baru","Menunggu Atur Kirim"],["dibagi","Dibagi ke packer"],["dicetak","Label dicetak"],["picked","Selesai diambil"],["packed","Selesai dipacking"],["keluar","Scan keluar"]];
-  return'<div class="card"><h3>Posisi resi di alur gudang</h3><div class="pipe">'+F.map(function(f){var hot=f[0]==="dicetak";return'<div class="st'+(hot?" hot":"")+'"><div class="n">'+cnt(f[0])+'</div><div class="l">'+f[1]+(hot?'<br>&#9654; bahan keluar':"")+'</div></div>'}).join("")+'</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn pri" data-act="bAtur">Langkah 1: Atur Kirim ('+cnt("baru")+' resi baru)</button><button class="btn pri" data-act="bCetak">Langkah 2: Cetak label PL berikutnya</button><button class="btn" data-act="bUlang">Cetak ulang 1 label</button><span class="hint">atau buka</span><button class="btn sm" data-tab="atur">Atur Kirim</button><button class="btn sm" data-tab="cetak">Cetak Label</button></div></div>'}
+  return'<div class="card"><h3>Posisi resi di alur gudang</h3><div class="pipe">'+F.map(function(f){var hot=f[0]==="dicetak";return'<div class="st'+(hot?" hot":"")+'"><div class="n">'+cnt(f[0])+'</div><div class="l">'+f[1]+(hot?'<br>&#9654; bahan keluar':"")+'</div></div>'}).join("")+'</div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn pri" data-act="bAtur">Langkah 1: Atur Kirim ('+cnt("baru")+' resi baru)</button><button class="btn pri" data-act="bCetak">Langkah 2: Cetak label PL berikutnya</button><button class="btn" data-act="bUlang">Cetak ulang 1 label</button></div></div>'}
 function vBflow(){
   var pr=S.orders.filter(function(o){return o.status!=="baru"}).sort(function(a,b){return(b.t.dicetak||b.t.dibagi||"")<(a.t.dicetak||a.t.dibagi||"")?-1:1}).slice(0,60);
   if(!UI.bResi||!S.orders.some(function(o){return o.resi===UI.bResi}))UI.bResi=(pr[0]||S.orders[0]).resi;
@@ -694,13 +694,15 @@ var PAGES={fpan:["Pantauan Cashflow Bahan","Memantau kas keluar pembelian bahan,
 /* ---------- Login, peran, dan hak akses (ditentukan root) ---------- */
 var ROLENAME={finance:"Finance",root:"Root",supervisor:"Kepala Gudang / SPV Gudang",admin:"Admin Gudang",marketplace:"Admin Marketplace",picker:"Picker",packer:"Packer"};
 var ACC={root:null,finance:["blap","bmas"],supervisor:["fpan","fkeu","fharga","fsup","fksf","blap","bmas","bflow","bdash","bstok","bbuku","bresep","pantau","log","rekap","reward","set","sim"],admin:["atur","cetak","blap","bksg","bmas","bflow","bdash","bbuku","pantau"],marketplace:["log","pantau"],picker:["pick","pantau"],packer:["pack","scan","pantau","reward"]};
-var FIRST={finance:"blap",supervisor:"pantau",admin:"atur",marketplace:"log",picker:"pick",packer:"pack"};
+var FIRST={root:"bflow",finance:"blap",supervisor:"bflow",admin:"bflow",marketplace:"log",picker:"pick",packer:"pack"};
 function me(){var u=(S.users||[]).filter(function(x){return x.id===S.sess&&x.aktif})[0];return u||S.users[0]}
+/* Mockup hanya menampilkan modul bahan packing (penambahan fitur di ERP). Menu ERP lain disembunyikan. */
+var ONLY=["bflow","bdash","bstok","bbuku","bksg","blap","bmas","fpan","fkeu","fksf","fharga","fsup"];
 var HIDE=["dus"];
-function can(tab){if(HIDE.indexOf(tab)>=0)return false;var a=ACC[me().role];return!a||a.indexOf(tab)>=0}
+function can(tab){if(HIDE.indexOf(tab)>=0||ONLY.indexOf(tab)<0)return false;var a=ACC[me().role];return!a||a.indexOf(tab)>=0}
 function canLog(){var r=me().role;return r==="root"||r==="marketplace"}
 function isBoss(){var r=me().role;return r==="root"||r==="supervisor"}
-function applyLogin(){var u=me();if(u.role==="packer")UI.kode=u.kode;if(u.role==="picker")UI.picker=u.nama;if(u.role==="admin")UI.admin=u.nama;if(!can(UI.tab))UI.tab=FIRST[u.role]||"pantau"}
+function applyLogin(){var u=me();if(u.role==="packer")UI.kode=u.kode;if(u.role==="picker")UI.picker=u.nama;if(u.role==="admin")UI.admin=u.nama;if(!can(UI.tab))UI.tab=FIRST[u.role]||"bflow"}
 function lockBox(t){return'<div class="note b-info" style="margin:0;width:100%">'+t+' Ditentukan oleh root, tidak bisa diganti dari sini.</div>'}
 function initials(n){return n.split(/\s+/).slice(0,2).map(function(w){return w.charAt(0).toUpperCase()}).join("")}
 function userSeed(){
@@ -710,7 +712,7 @@ function userSeed(){
   S.packers.forEach(function(p){u.push({id:p.nama.toLowerCase().replace(/\s+/g,"."),nama:p.nama,role:"packer",kode:p.kode,aktif:true})});
   u.push({id:"dina",nama:"Dina",role:"finance",aktif:true});["Sinta","Maya"].forEach(function(n){u.splice(2,0,{id:n.toLowerCase(),nama:n,role:"marketplace",aktif:true})});S.komplain.forEach(function(k,i){if(!k.oleh)k.oleh=i%2?"Maya":"Sinta"});S.users=u;S.sess="root";
 }
-function loginSel(){var u=me();return'<label class="lg" title="Simulasi login untuk mockup"><span>Masuk sebagai</span><select data-act="login" aria-label="Masuk sebagai">'+["root","supervisor","admin","finance","marketplace","picker","packer"].map(function(r){var l=S.users.filter(function(x){return x.role===r&&x.aktif});return l.length?'<optgroup label="'+ROLENAME[r]+'">'+l.map(function(x){return'<option value="'+esc(x.id)+'"'+(x.id===u.id?" selected":"")+'>'+esc(x.nama)+(x.kode?" ("+esc(x.kode)+")":"")+'</option>'}).join("")+'</optgroup>':""}).join("")+'</select></label>'}
+function loginSel(){var u=me();return'<label class="lg" title="Simulasi login untuk mockup"><span>Masuk sebagai</span><select data-act="login" aria-label="Masuk sebagai">'+["root","supervisor","admin","finance"].map(function(r){var l=S.users.filter(function(x){return x.role===r&&x.aktif});return l.length?'<optgroup label="'+ROLENAME[r]+'">'+l.map(function(x){return'<option value="'+esc(x.id)+'"'+(x.id===u.id?" selected":"")+'>'+esc(x.nama)+(x.kode?" ("+esc(x.kode)+")":"")+'</option>'}).join("")+'</optgroup>':""}).join("")+'</select></label>'}
 function freeKode(exceptId){var used={};S.users.forEach(function(x){if(x.role==="packer"&&x.kode&&x.id!==exceptId&&x.aktif)used[x.kode]=1});return S.packers.filter(function(p){return!used[p.kode]}).map(function(p){return p.kode})}
 function vUsers(){
   var rows=S.users.map(function(u){var isP=u.role==="packer",fk=isP?freeKode(u.id):[],cur=u.kode;
@@ -734,9 +736,9 @@ var GROUPS=[
 ];
 function grpOf(tab){var g="Barang Keluar";GROUPS.forEach(function(x){x[1].forEach(function(n){if(n[0]===tab)g=x[0]})});return g}
 function renderNav(){
-  var h='<button class="nitem" data-act="fake">&#9679; Beranda</button><button class="nitem" data-act="fake">&#9679; Layar Pantau</button>';
+  var h="";
   GROUPS.forEach(function(g){
-    var items=g[1].filter(function(n){return n[0]==="f"?!ACC[me().role]:can(n[0])});if(!items.length)return;
+    var items=g[1].filter(function(n){return n[0]!=="f"&&can(n[0])});if(!items.length)return;
     h+='<div class="ngrp"><span>'+g[0]+'</span><span>&#8963;</span></div>';
     items.forEach(function(n){
       var on=UI.tab===n[0]?" on":"";
@@ -745,7 +747,7 @@ function renderNav(){
       h+='<button class="nitem '+n[2]+on+'" data-tab="'+n[0]+'">'+n[1]+c+'<span class="tag">'+(n[2]==="new"?"BARU":"DIUBAH")+'</span></button>';
     });
   });
-  if(!ACC[me().role])h+='<button class="nitem dev'+(UI.tab==="spek"?" on":"")+'" data-tab="spek">Catatan integrasi (dev)</button>';
+  if(false)h+='<button class="nitem dev'+(UI.tab==="spek"?" on":"")+'" data-tab="spek">Catatan integrasi (dev)</button>';
   $("nav").innerHTML=h;
 }
 function render(){
