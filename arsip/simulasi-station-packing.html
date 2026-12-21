@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulasi ERP: Station Packing dan Bahan Pakai</title>
+<meta name="claude:search" content="Simulasi interaktif tampilan ERP gudang bergaya gelap dengan menu baru Station Packing, Bahan Pakai, PO, penerimaan, QC, dan ekspor finance. Pengguna mencetak label, memeriksa bahan di meja packing, menerima dan meng-QC bahan, lalu melihat stok berubah. Semua data adalah contoh.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0b0f0d;--pn:#111815;--bd:#25372d;--gr:#22c55e;--tx:#e8efe9;--mu:#9bb0a3;--am:#f5b942;--rd:#ff6b5e;--bl:#5bb8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 "Space Grotesk",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{display:flex;min-height:100vh}
+.side{width:250px;flex:none;border-right:1px solid var(--bd);padding:14px 10px;background:#0d1310;position:sticky;top:0;height:100vh;overflow:auto}
+.main{flex:1;min-width:0;padding:22px 28px 60px}
+.grp{font-size:11px;letter-spacing:.08em;color:var(--mu);margin:16px 8px 6px;text-transform:uppercase}
+.nav{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:0;padding:8px 10px;color:var(--mu);cursor:pointer;min-height:36px}
+.nav.on{background:#14301f;color:var(--tx);border-left:3px solid var(--gr)}
+.nav:hover{color:var(--tx)}
+.nav[disabled]{opacity:.45;cursor:default}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;margin-left:auto;border:1px solid}
+.tag.n{color:var(--gr);border-color:var(--gr)}.tag.u{color:var(--am);border-color:var(--am)}
+h1{margin:0 0 4px;font-size:28px;border-left:4px solid var(--gr);padding-left:12px}
+.sub{color:var(--mu);margin:0 0 16px 16px}
+.bar{display:flex;gap:6px;border-bottom:1px solid var(--bd);margin:12px 0 16px;flex-wrap:wrap}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--mu);cursor:pointer;min-height:44px}
+.tab.on{color:var(--tx);border-color:var(--gr)}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.kpi{border:1px solid var(--bd);padding:10px 14px;min-width:150px;flex:1;background:var(--pn)}
+.kpi b{font-size:22px;display:block}
+.box{border:1px solid var(--bd);background:var(--pn);padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--gr);text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);font-weight:600}
+td{padding:9px 10px;border-bottom:1px solid #1b2a22;vertical-align:middle}
+.btn{border:1px solid var(--gr);background:transparent;color:var(--tx);padding:9px 16px;font-weight:700;text-transform:uppercase;font-size:12px;letter-spacing:.04em;cursor:pointer;min-height:40px}
+.btn.p{background:var(--gr);color:#04140a}.btn.d{border-color:var(--rd);color:var(--rd)}
+.btn[disabled]{opacity:.4;cursor:default}
+input,select{background:#0b110e;border:1px solid var(--bd);padding:8px 10px;min-height:40px;width:100%}
+input.q{width:72px;text-align:center}
+.chip{display:inline-block;padding:2px 9px;font-size:12px;font-weight:700;border:1px solid}
+.g{color:var(--gr);border-color:var(--gr)}.a{color:var(--am);border-color:var(--am)}.r{color:var(--rd);border-color:var(--rd)}.b{color:var(--bl);border-color:var(--bl)}.m{color:var(--mu);border-color:var(--bd)}
+.note{border:1px solid var(--am);background:#221b0b;padding:10px 14px;margin-bottom:14px;color:#ffe3a6}
+.ok{border-color:var(--gr);background:#0f2417;color:#bff0cf}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.mu{color:var(--mu)}
+#toast{position:fixed;right:20px;bottom:20px;max-width:380px;background:#14301f;border:1px solid var(--gr);padding:12px 16px;display:none;z-index:9}
+.sc{overflow-x:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+@media(max-width:820px){.app{flex-direction:column}.side{width:100%;height:auto;position:static}.main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side" id="side" aria-label="Menu WMS"></nav>
+<main class="main" id="main"></main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const fmt=x=>Math.round(x).toLocaleString('id-ID');
+const BASE=()=>({
+ bahan:[{k:'box',n:'Box packing ukuran A',u:'pcs',s:1240,c:1800,t:500,p:3100,h:1900},
+  {k:'brosur',n:'Brosur Toko [nama toko]',u:'lembar',s:380,c:250,t:800,p:2600,h:260},
+  {k:'lakban',n:'Lakban',u:'pcs',s:96,c:9000,t:50,p:310,h:9500},
+  {k:'bubble',n:'Bubble wrap',u:'meter',s:41,c:2500,t:200,p:900,h:2600},
+  {k:'kartu',n:'Kartu ucapan gift',u:'pcs',s:30,c:700,t:100,p:180,h:720}],
+ resep:{Marketplace:{box:1,brosur:1,lakban:1,bubble:0,kartu:0},'Non-MP':{box:1,brosur:1,lakban:1,bubble:1,kartu:0},Reseller:{box:1,brosur:0,lakban:2,bubble:1,kartu:0},'Penanda Gift':{box:0,brosur:0,lakban:0,bubble:1,kartu:1}},
+ orders:[{id:'NN-0001',resi:'JNT-1001',toko:'Toko A',klas:'Marketplace',gift:false,st:'diproses'},
+  {id:'NN-0002',resi:'JNT-1002',toko:'Toko A',klas:'Marketplace',gift:true,st:'diproses'},
+  {id:'NN-0003',resi:'JNT-1003',toko:'Toko B',klas:'Reseller',gift:false,st:'diproses'},
+  {id:'NN-0004',resi:'JNT-1004',toko:'Toko B',klas:'Non-MP',gift:false,st:'diproses'}],
+ cat:{},led:[],pos:[{id:'PO-B-001',sup:'Supplier [nama]',it:{bubble:{o:500,r:0},lakban:{o:100,r:0}},st:'Terbuka'}],kar:[],ret:[],opn:[]});
+let S=BASE(),view='home',tab={},cur=null,msg='',tick=0;
+const B=k=>S.bahan.find(b=>b.k===k);
+const now=()=>{tick++;return String(8+Math.floor(tick/60)).padStart(2,'0')+':'+String(tick%60).padStart(2,'0')};
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',4200)}
+const std=o=>{const r={};S.bahan.forEach(b=>{const v=S.resep[o.klas][b.k]+(o.gift?S.resep['Penanda Gift'][b.k]:0);if(v>0)r[b.k]=v});return r};
+function stat(b){const h=b.s/(b.p/30);if(b.s<0)return['Minus','r'];if(h<=2||b.s<b.t/2)return['Harus Dibeli','r'];if(b.s<b.t)return['Menipis','a'];return['Cukup','g']}
+const chip=(t,c)=>`<span class="chip ${c}">${t}</span>`;
+const tabs=(id,arr)=>`<div class="bar" role="tablist">${arr.map(([k,l,n])=>`<button class="tab ${(tab[id]||arr[0][0])===k?'on':''}" data-a="tab" data-id="${id}" data-v="${k}">${l}${n?` <span class="tag n">BARU</span>`:''}</button>`).join('')}</div>`;
+const T=id=>tab[id]||null;
+const MENU=[['Beranda',null],['g','Barang Keluar'],['Pesanan',null],['Atur Kirim',null],['Cetak Label','cetak','u'],['Scan',null],['g','Barang Masuk'],['Perencanaan PO',null],['Purchase Order','po','u'],['Penerimaan','terima','u'],['Quality Control','qc','u'],['g','Persediaan'],['Stok','stok','u'],['Kartu Stok',null],['Stok Opname',null],['g','Bahan Pakai'],['Station Packing','station','n'],['Dashboard Bahan Pakai','dash','n'],['Buku Stok Bahan','buku','n'],['Opname Bahan','opn','n'],['g','Master'],['Bahan Pakai','master','n'],['Klasifikasi Pesanan','klas','n'],['g','Laporan'],['Ekspor Finance','fin','n']];
+function renderSide(){let h=`<button class="nav ${view==='home'?'on':''}" data-a="go" data-v="home"><b>Ringkasan penambahan</b></button>`;
+ MENU.forEach(m=>{if(m[0]==='g'){h+=`<div class="grp">${m[1]}</div>`;return}
+  if(!m[1]){h+=`<button class="nav" disabled>${m[0]}</button>`;return}
+  h+=`<button class="nav ${view===m[1]?'on':''}" data-a="go" data-v="${m[1]}">${m[0]}${m[2]?`<span class="tag ${m[2]}">${m[2]==='n'?'BARU':'UBAH'}</span>`:''}</button>`});
+ h+=`<div style="margin:16px 8px"><button class="btn" data-a="reset">Reset demo</button></div><div class="mu" style="font-size:12px;margin:0 8px">Menu abu-abu sudah ada di ERP dan tidak disimulasikan.</div>`;
+ document.getElementById('side').innerHTML=h}
+function head(t,s){return `<h1>${t}</h1><p class="sub">${s}</p>`}
+const V={};
+V.home=()=>head('Apa saja yang ditambahkan ke ERP','Simulasi ini bisa dicoba. Semua angka dan nama adalah contoh.')+`
+<div class="box"><b>Coba urutan ini:</b><ol><li>Cetak Label: cetak label salah satu pesanan, bahan pakai keluar otomatis.</li><li>Station Packing: scan resi, ubah jumlah bila fisik beda, lalu konfirmasi.</li><li>Dashboard dan Buku Stok Bahan: lihat stok dan mutasinya.</li><li>Purchase Order, Penerimaan, Quality Control: terima sebagian, QC, stok bertambah.</li><li>Klasifikasi Pesanan: ubah jumlah bahan, lalu cetak label pesanan berikutnya.</li><li>Ekspor Finance: lihat data bulanan.</li></ol></div>
+<div class="box sc"><table><tr><th>Halaman</th><th>Jenis</th><th>Lokasi menu</th><th>Fungsi</th></tr>
+${[['Station Packing','Baru','Bahan Pakai','Scan resi, periksa bahan yang sudah keluar, ubah jumlah, konfirmasi'],['Dashboard Bahan Pakai','Baru','Bahan Pakai','Stok, pemakaian, cukup berapa hari, status'],['Buku Stok Bahan','Baru','Bahan Pakai','Mutasi stok bahan (hanya baca)'],['Opname Bahan','Baru','Bahan Pakai','Opname bulanan dan selisih'],['Master Bahan Pakai','Baru','Master','Bahan, supplier, harga, titik pesan ulang, tautan ke produk'],['Klasifikasi Pesanan','Baru','Master','Matriks Resep Packing per klasifikasi dan penanda'],['Ekspor Finance','Baru','Laporan','5 file bulanan untuk aplikasi akuntansi'],['Cetak Label','Diubah','Barang Keluar','Pemicu: label dicetak membuat Catatan Packing dan mengurangi bahan'],['Purchase Order','Diubah','Barang Masuk','Filter jenis PO: Produk Jual atau Bahan Pakai'],['Penerimaan dan Quality Control','Diubah','Barang Masuk','Filter jenis Bahan Pakai, penerimaan sebagian, QC khusus'],['Stok','Diubah','Persediaan','Tab baru Bahan Pakai di samping Produk Tunggal dan Bundling']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${chip(r[1],r[1]==='Baru'?'g':'a')}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table></div>`;
+V.cetak=()=>head('Cetak Label','Daftar pesanan yang siap dicetak label pengirimannya.')+`<div class="note">UBAH: saat label dicetak dan pesanan diproses, sistem membuat Catatan Packing dan bahan pakai keluar otomatis.</div>
+<div class="box sc"><table><tr><th>Pesanan dan Resi</th><th>Toko</th><th>Klasifikasi</th><th>Status</th><th>Aksi</th></tr>${S.orders.map(o=>`<tr><td><b>${o.id}</b><br><span class="mu">${o.resi}</span></td><td>${o.toko}</td><td>${o.klas} ${o.gift?chip('Gift','a'):''}</td><td>${{diproses:chip('Siap cetak','b'),label:chip('Label dicetak, bahan keluar','g'),dikemas:chip('Dikemas','g'),serah:chip('Diserahkan','g'),batal:chip('Batal','r')}[o.st]}</td><td>${o.st==='diproses'?`<button class="btn p" data-a="print" data-id="${o.id}">Cetak label</button> <button class="btn d" data-a="cancel" data-id="${o.id}">Batalkan</button>`:o.st==='label'||o.st==='dikemas'?`<button class="btn d" data-a="cancel" data-id="${o.id}">Batalkan</button>`:''}</td></tr>`).join('')}</table></div><div class="mu">Coba batalkan pesanan sebelum dan sesudah label dicetak, lalu lihat stok bahan.</div>`;
+V.station=()=>{const o=S.orders.find(x=>x.resi===cur);const c=o&&S.cat[o.id];
+ let body='';
+ if(msg)body+=`<div class="note">${msg}</div>`;
+ if(o&&c){body+=`<div class="box"><div class="top"><div><b style="font-size:18px">Pesanan ${o.id}</b><div class="mu">${o.toko} · ${o.resi}</div></div><div>${chip(o.klas,'b')} ${o.gift?chip('Gift','a'):''}</div></div>
+ <div class="note ok">Bahan sudah tercatat keluar otomatis saat label dicetak. Periksa fisik, ubah jumlah bila berbeda.</div>
+ <div class="sc"><table><tr><th>Bahan</th><th>Standar</th><th>Jumlah fisik</th><th>Status</th></tr>${Object.keys(c.items).map(k=>`<tr><td>${B(k).n}</td><td>${c.items[k].std} ${B(k).u}</td><td><input class="q" type="number" min="0" value="${c.items[k].akhir}" data-in="akhir" data-k="${k}" ${c.konf?'disabled':''} aria-label="Jumlah ${B(k).n}"></td><td>${chip('Sudah keluar','g')} ${c.items[k].akhir!==c.items[k].std?chip('Diubah','a'):''}</td></tr>`).join('')}</table></div>
+ ${c.konf?`<div class="row" style="margin-top:12px">${chip('Terkonfirmasi','g')} ${o.st==='serah'?chip('Diserahkan ke kurir','g'):`<button class="btn p" data-a="serah" data-id="${o.id}">Scan serah-terima ke kurir</button>`}</div>${o.st==='serah'?'<p class="mu">Serah-terima hanya mengurangi stok produk, bukan bahan pakai.</p>':''}`:`<div class="row" style="margin-top:12px"><input id="alasan" placeholder="Alasan bila jumlah diubah" style="flex:1;min-width:200px"><button class="btn p" data-a="konf" data-id="${o.id}">Konfirmasi</button></div>`}</div>`}
+ return head('Station Packing','Scan resi, periksa bahan, lalu konfirmasi.')+`<div class="box"><div class="row"><input id="scan" placeholder="Scan resi atau nomor pesanan, mis. JNT-1001" value="${cur||''}" style="flex:1;min-width:220px" aria-label="Scan resi"><button class="btn p" data-a="scan">Cari</button></div><div class="mu" style="margin-top:6px">Resi contoh: ${S.orders.map(o=>o.resi).join(', ')}</div></div>`+body};
+V.dash=()=>head('Dashboard Bahan Pakai','Stok, pemakaian, dan kecukupan semua bahan pakai.')+dashTable();
+function dashTable(){const st=S.bahan.map(stat);const cnt=c=>st.filter(x=>x[0]===c).length;
+ return `<div class="cards"><div class="kpi"><span class="mu">Jenis bahan</span><b>${S.bahan.length}</b></div><div class="kpi"><span class="mu">Menipis</span><b>${cnt('Menipis')}</b></div><div class="kpi"><span class="mu">Harus dibeli</span><b>${cnt('Harus Dibeli')}</b></div><div class="kpi"><span class="mu">Minus</span><b>${cnt('Minus')}</b></div></div>
+ <div class="box sc"><table><tr><th>Bahan</th><th>Stok</th><th>Pakai 30 hari</th><th>Cukup (hari)</th><th>Status</th><th>Titik pesan ulang</th></tr>${S.bahan.map((b,i)=>`<tr><td><b>${b.n}</b></td><td>${fmt(b.s)} ${b.u}</td><td>${fmt(b.p)}</td><td>${b.s<0?0:fmt(b.s/(b.p/30))}</td><td>${chip(st[i][0],st[i][1])}</td><td>${fmt(b.t)}</td></tr>`).join('')}</table></div>
+ <button class="btn p" data-a="rencana">Buat Rencana Pembelian</button>`}
+V.stok=()=>head('Stok & Persediaan','Sisa barang per produk dan gudang.')+tabs('stok',[['p','Produk Tunggal'],['f','Bundling Fisik'],['v','Bundling Virtual'],['b','Bahan Pakai',1]])+((T('stok')||'p')==='b'?dashTable():`<div class="box mu">Tampilan Stok yang sudah ada, tidak berubah. Buka tab Bahan Pakai.</div>`);
+V.buku=()=>head('Buku Stok Bahan','Semua mutasi stok bahan pakai. Hanya dibaca.')+`<div class="box sc"><table><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th>Jumlah</th><th>Referensi</th></tr>${S.led.length?S.led.slice().reverse().map(l=>`<tr><td>${l.t}</td><td>${B(l.k).n}</td><td>${chip(l.j,l.j==='Pemakaian'?'b':l.j.startsWith('Penerimaan')?'g':'a')}</td><td>${l.q>0?'+':''}${l.q}</td><td>${l.r}</td></tr>`).join(''):'<tr><td colspan="5" class="mu">Belum ada mutasi. Cetak label di menu Cetak Label.</td></tr>'}</table></div>`;
+V.opn=()=>head('Opname Bahan','Isi jumlah fisik. Selisih dicatat sebagai penyesuaian.')+`<div class="box sc"><table><tr><th>Bahan</th><th>Sistem</th><th>Fisik</th></tr>${S.bahan.map(b=>`<tr><td>${b.n}</td><td>${fmt(b.s)}</td><td><input class="q" type="number" value="${b.s}" data-in="opn" data-k="${b.k}" aria-label="Fisik ${b.n}"></td></tr>`).join('')}</table></div><button class="btn p" data-a="opname">Catat opname</button>`;
+V.po=()=>{const f=T('po')||'b';return head('Purchase Order','Daftar PO pembelian.')+`<div class="note">UBAH: ada filter jenis PO. Bahan pakai punya PO terpisah dari produk jual.</div>`+tabs('po',[['b','Bahan Pakai',1],['j','Produk Jual']])+(f==='j'?'<div class="box mu">PO produk jual yang sudah ada, tidak berubah.</div>':`<div class="box sc"><table><tr><th>PO</th><th>Supplier</th><th>Isi</th><th>Status</th></tr>${S.pos.map(p=>`<tr><td><b>${p.id}</b></td><td>${p.sup}</td><td>${Object.keys(p.it).map(k=>`${B(k).n}: ${p.it[k].r}/${p.it[k].o}`).join('<br>')}</td><td>${chip(p.st,p.st==='Selesai'?'g':'a')}</td></tr>`).join('')}</table></div><div class="box"><b>Buat PO bahan pakai</b><div class="row" style="margin-top:8px"><select id="pob" style="max-width:260px">${S.bahan.map(b=>`<option value="${b.k}">${b.n}</option>`).join('')}</select><input id="poq" class="q" type="number" value="500" aria-label="Jumlah"><button class="btn p" data-a="mkpo">Buat PO</button></div></div>`)};
+V.terima=()=>{const f=T('terima')||'b';const op=S.pos.filter(p=>p.st!=='Selesai');return head('Penerimaan','Terima barang dari supplier ke Karantina.')+tabs('terima',[['b','Bahan Pakai',1],['j','Produk Jual']])+(f==='j'?'<div class="box mu">Penerimaan produk jual yang sudah ada, tidak berubah.</div>':(op.length?op.map(p=>`<div class="box"><b>${p.id}</b> <span class="mu">${p.sup}</span><table><tr><th>Bahan</th><th>Dipesan</th><th>Sudah lolos QC</th><th>Diterima sekarang</th></tr>${Object.keys(p.it).map(k=>`<tr><td>${B(k).n}</td><td>${p.it[k].o}</td><td>${p.it[k].r}</td><td><input class="q" type="number" min="0" value="${Math.max(0,p.it[k].o-p.it[k].r)}" data-in="trm" data-po="${p.id}" data-k="${k}" aria-label="Diterima ${B(k).n}"></td></tr>`).join('')}</table><p class="mu">Penerimaan sebagian boleh, PO tetap terbuka.</p><button class="btn p" data-a="terima" data-id="${p.id}">Simpan penerimaan</button></div>`).join(''):'<div class="box mu">Tidak ada PO terbuka. Buat PO di menu Purchase Order.</div>'))};
+V.qc=()=>{const f=T('qc')||'b';return head('Quality Control','Pemeriksaan oleh petugas QC khusus.')+tabs('qc',[['b','Bahan Pakai',1],['j','Produk Jual']])+(f==='j'?'<div class="box mu">QC produk jual yang sudah ada, tidak berubah.</div>':`<div class="box sc"><table><tr><th>PO</th><th>Bahan</th><th>Diterima</th><th>Lolos</th><th>Hasil</th></tr>${S.kar.length?S.kar.map((r,i)=>`<tr><td>${r.po}</td><td>${B(r.k).n}</td><td>${r.q}</td><td><input class="q" type="number" min="0" max="${r.q}" value="${r.q}" data-in="qcv" data-i="${i}" aria-label="Lolos"></td><td><button class="btn p" data-a="qc" data-i="${i}">Simpan QC</button></td></tr>`).join(''):'<tr><td colspan="5" class="mu">Karantina kosong. Terima barang dulu di menu Penerimaan.</td></tr>'}</table></div><div class="mu">Hanya jumlah yang lolos menambah stok dan menghitung ulang biaya rata-rata tertimbang. Yang ditolak diproses lewat RTV.</div>`)};
+V.master=()=>{const f=T('master')||'d';return head('Master Bahan Pakai','Bahan, supplier, harga, dan tautan ke produk.')+tabs('master',[['d','Daftar Bahan'],['s','Supplier Bahan'],['t','Tautan ke Produk']])+(f==='d'?`<div class="box sc"><table><tr><th>Bahan</th><th>Satuan</th><th>Biaya rata-rata</th><th>Titik pesan ulang</th></tr>${S.bahan.map(b=>`<tr><td>${b.n}</td><td>${b.u}</td><td>Rp ${fmt(b.c)}</td><td><input class="q" type="number" value="${b.t}" data-in="titik" data-k="${b.k}" aria-label="Titik pesan ulang"></td></tr>`).join('')}</table></div>`:f==='s'?`<div class="box sc"><table><tr><th>Bahan</th><th>Supplier</th><th>Harga beli</th></tr>${S.bahan.map(b=>`<tr><td>${b.n}</td><td>Supplier [nama]</td><td>Rp ${fmt(b.h)} per ${b.u}</td></tr>`).join('')}</table></div>`:`<div class="box sc"><table><tr><th>Produk</th><th>Toko/brand</th><th>Bahan</th><th>Jumlah</th></tr><tr><td>Produk contoh A</td><td>Semua</td><td>Box packing ukuran A</td><td>1</td></tr><tr><td>Produk contoh A</td><td>Toko A</td><td>Brosur Toko [nama toko]</td><td>1</td></tr><tr><td>Produk contoh C (gift)</td><td>Semua</td><td>Kartu ucapan gift</td><td>1</td></tr></table></div><div class="mu">Daftar tautan lengkap diisi divisi terkait.</div>`)};
+V.klas=()=>head('Klasifikasi Pesanan','Jumlah bahan per klasifikasi dasar dan penanda. Ubah, lalu cetak label pesanan berikutnya.')+`<div class="box sc"><table><tr><th>Bahan</th>${Object.keys(S.resep).map(k=>`<th>${k}</th>`).join('')}</tr>${S.bahan.map(b=>`<tr><td>${b.n}</td>${Object.keys(S.resep).map(k=>`<td><input class="q" type="number" min="0" value="${S.resep[k][b.k]}" data-in="resep" data-c="${k}" data-k="${b.k}" aria-label="${b.n} ${k}"></td>`).join('')}</tr>`).join('')}</table></div><div class="mu">Penanda Gift ditambahkan di atas klasifikasi dasar. Perubahan hanya berlaku untuk label yang dicetak setelahnya.</div>`;
+V.fin=()=>{const f=T('fin')||'1';const pk={};S.led.filter(l=>l.j==='Pemakaian').forEach(l=>{const o=S.orders.find(x=>x.id===l.r);const key=(o?o.toko:'-')+'|'+l.k;pk[key]=(pk[key]||0)-l.q});
+ const sets={'1':['Pembelian',['PO','Supplier','Bahan','Dipesan'],S.pos.flatMap(p=>Object.keys(p.it).map(k=>[p.id,p.sup,B(k).n,p.it[k].o]))],'2':['Penerimaan dan retur',['Waktu','Bahan','Jenis','Jumlah'],S.led.filter(l=>l.j.startsWith('Penerimaan')).map(l=>[l.t,B(l.k).n,l.j,l.q])],'3':['Pemakaian per toko',['Toko','Bahan','Jumlah','Nilai (Rp)'],Object.keys(pk).map(k=>{const[t,b]=k.split('|');return[t,B(b).n,pk[k],fmt(pk[k]*B(b).c)]})],'4':['Selisih opname',['Waktu','Bahan','Jenis','Jumlah'],S.led.filter(l=>l.j==='Penyesuaian'||l.j==='Opname').map(l=>[l.t,B(l.k).n,l.j,l.q])],'5':['Saldo persediaan',['Bahan','Stok','Biaya rata-rata','Nilai (Rp)'],S.bahan.map(b=>[b.n,b.s,fmt(b.c),fmt(b.s*b.c)])]};
+ const s=sets[f];window.csv=[s[1].join(','),...s[2].map(r=>r.join(','))].join('\n');
+ return head('Ekspor Finance','5 file bulanan untuk aplikasi akuntansi. Pratinjau dari data simulasi.')+tabs('fin',Object.keys(sets).map(k=>[k,k+'. '+sets[k][0]]))+`<div class="box sc"><table><tr>${s[1].map(h=>`<th>${h}</th>`).join('')}</tr>${s[2].length?s[2].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'<tr><td colspan="4" class="mu">Belum ada data.</td></tr>'}</table></div><button class="btn p" data-a="csv">Salin CSV</button> <span class="mu">Biaya per unit memakai rata-rata tertimbang.</span>`};
+function render(){renderSide();document.getElementById('main').innerHTML=V[view]();window.scrollTo(0,0)}
+function rerender(){const y=window.scrollY;document.getElementById('main').innerHTML=V[view]();renderSide();window.scrollTo(0,y)}
+function printLabel(o){const s=std(o);const c={items:{},konf:false};Object.keys(s).forEach(k=>{c.items[k]={std:s[k],akhir:s[k]};const b=B(k);b.s-=s[k];S.led.push({t:now(),k,j:'Pemakaian',q:-s[k],r:o.id});if(b.s<0)toast('Stok '+b.n+' minus. Packing tetap jalan, gudang diberi tahu.')});S.cat[o.id]=c;o.st='label'}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+ if(a==='go'){view=t.dataset.v;msg='';render();return}
+ if(a==='tab'){tab[t.dataset.id]=t.dataset.v;rerender();return}
+ if(a==='reset'){S=BASE();tab={};cur=null;msg='';tick=0;view='home';render();toast('Demo di-reset.');return}
+ if(a==='print'){const o=S.orders.find(x=>x.id===id);printLabel(o);toast('Label '+o.id+' dicetak. Bahan pakai keluar otomatis.');rerender();return}
+ if(a==='cancel'){const o=S.orders.find(x=>x.id===id);const had=o.st!=='diproses';o.st='batal';toast(had?'Dibatalkan setelah label: bahan tetap diakui keluar.':'Dibatalkan sebelum cetak label: tidak ada pengurangan bahan.');rerender();return}
+ if(a==='scan'){const v=document.getElementById('scan').value.trim();cur=v;const o=S.orders.find(x=>x.resi===v||x.id===v);if(o)cur=o.resi;msg=!o?'Resi tidak ditemukan.':o.st==='diproses'?'Label belum dicetak, belum ada catatan bahan. Cetak label dulu di menu Cetak Label.':o.st==='batal'?'Pesanan dibatalkan. Bahan tetap diakui keluar, tidak dikembalikan.':'';rerender();return}
+ if(a==='konf'){const o=S.orders.find(x=>x.id===id),c=S.cat[id];const why=document.getElementById('alasan').value.trim();const ch=Object.keys(c.items).filter(k=>c.items[k].akhir!==c.items[k].std);if(ch.length&&!why){toast('Isi alasan perubahan jumlah dulu.');return}ch.forEach(k=>{const d=c.items[k].akhir-c.items[k].std;B(k).s-=d;S.led.push({t:now(),k,j:'Penyesuaian',q:-d,r:o.id+' ('+why+')'})});c.konf=true;o.st='dikemas';msg='';toast(ch.length?'Terkonfirmasi. Selisih dicatat sebagai penyesuaian.':'Terkonfirmasi, jumlah sesuai standar.');rerender();return}
+ if(a==='serah'){S.orders.find(x=>x.id===id).st='serah';rerender();return}
+ if(a==='mkpo'){const k=document.getElementById('pob').value,q=+document.getElementById('poq').value;if(q>0){S.pos.push({id:'PO-B-00'+(S.pos.length+1),sup:'Supplier [nama]',it:{[k]:{o:q,r:0}},st:'Terbuka'});toast('PO bahan pakai dibuat.');rerender()}return}
+ if(a==='terima'){const p=S.pos.find(x=>x.id===id);document.querySelectorAll('[data-in=trm][data-po="'+id+'"]').forEach(i=>{const q=+i.value;if(q>0)S.kar.push({po:id,k:i.dataset.k,q})});p.st='Terbuka sebagian';toast('Barang masuk Karantina. Lanjut ke Quality Control.');rerender();return}
+ if(a==='qc'){const i=+t.dataset.i,r=S.kar[i],l=Math.min(r.q,Math.max(0,+document.querySelector('[data-in=qcv][data-i="'+i+'"]').value));const b=B(r.k);if(l>0){const base=Math.max(b.s,0);b.c=(base*b.c+l*b.h)/(base+l);b.s+=l;S.led.push({t:now(),k:r.k,j:'Penerimaan QC',q:l,r:r.po})}if(r.q-l>0)S.led.push({t:now(),k:r.k,j:'Retur ke supplier',q:0,r:r.po+' ditolak '+(r.q-l)});const p=S.pos.find(x=>x.id===r.po);p.it[r.k].r+=l;if(Object.values(p.it).every(v=>v.r>=v.o))p.st='Selesai';S.kar.splice(i,1);toast(l+' lolos QC. Stok bertambah, biaya rata-rata dihitung ulang.'+(r.q-l?' Ditolak '+(r.q-l)+' lewat RTV.':''));rerender();return}
+ if(a==='opname'){document.querySelectorAll('[data-in=opn]').forEach(i=>{const b=B(i.dataset.k),f=+i.value,d=f-b.s;if(d!==0){S.led.push({t:now(),k:b.k,j:'Opname',q:d,r:'Opname bulanan'});b.s=f}});toast('Opname dicatat. Selisih masuk Buku Stok.');rerender();return}
+ if(a==='rencana'){const n=S.bahan.filter(b=>stat(b)[0]!=='Cukup').map(b=>b.n);toast(n.length?'Dikirim ke Rencana Pembelian: '+n.join(', '):'Semua bahan masih cukup.');return}
+ if(a==='csv'){try{navigator.clipboard.writeText(window.csv).then(()=>toast('CSV disalin.'),()=>toast('Tidak bisa menyalin di sini.'))}catch(x){toast('Tidak bisa menyalin di sini.')}}
+});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset.in;if(!d)return;const v=Math.max(0,+t.value||0);
+ if(d==='akhir'){S.cat[S.orders.find(x=>x.resi===cur).id].items[t.dataset.k].akhir=v;rerender()}
+ if(d==='resep')S.resep[t.dataset.c][t.dataset.k]=v;
+ if(d==='titik')B(t.dataset.k).t=v});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='scan')document.querySelector('[data-a=scan]').click()});
+render();
+</script>
+</body>
+</html>
