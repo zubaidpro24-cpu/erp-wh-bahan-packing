@@ -8,7 +8,5 @@ Modul gudang untuk mengelola bahan operasional / bahan pakai di station packing.
 - `sql/skema_bahan_packing.sql` – usulan skema PostgreSQL modul bahan packing (modul terpisah dari produk jual)
 - `sql/arsip/` – versi skema sebelumnya
 - `arsip/` – mockup versi awal (simulasi station packing)
-- `sop/` – SOP Barang Keluar (draft)
-- `erp-packer/` – sistem ERP packer: spesifikasi kode packer, mockup dan prototipe, flowchart alur packing, dan skema SQL
 
 Semua data di mockup adalah data contoh.
